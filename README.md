@@ -1,80 +1,127 @@
-# inetmonit
+# InetMonit: Automated Internet Connection Monitor for Linux Systems
 
-A simple Linux shell script to monitor Internet connectivity and automatically reboot the system if PING checks fail — ideal for headless servers or remote boxes.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
----
+> A robust, lightweight Linux shell script that automatically monitors Internet connectivity and manages system reboots for unattended servers. Perfect for headless Raspberry Pi, remote servers, and IoT devices.
 
-## ⚙️ Features
+## 🌟 Key Features
 
-*   **Ping-based connectivity checks**  
-    Sends ICMP pings to a configurable target (default: `8.8.8.8`).
-*   **Automatic reboot**  
-    If pings fail after a configurable number of attempts, the script reboots the machine.
-*   **Logging support**  
-    Appends timestamped logs to `/var/log/inetmonit.log`.
+* 🔍 **Intelligent Network Monitoring**
+  * Real-time ICMP ping checks to verify internet connectivity
+  * Configurable target hosts (default: Google DNS `8.8.8.8`)
+  * Smart failure detection with customizable retry attempts
 
----
+* 🔄 **Automated Recovery System**
+  * Self-healing through automatic system reboots
+  * Configurable failure thresholds
+  * Zero human intervention required
 
-## 🛠️ Installation & Configuration
-
-**Download the script**
-
-**(Optional) Configure variables**  
-Open the script and adjust defaults as needed:
-
-*   `TARGET="8.8.8.8"` — host to ping
-*   `RETRIES=3` — number of ping failures before reboot
-*   `LOGFILE="/var/log/inetmonit.log"` — path to log file
-
-**Set up cron**  
-Edit the crontab:
-
-`crontab -e`
-
-Add a line to check every 5 minutes:
-
-`*/5 * * * * /path_to/inetmonit.sh`
-
-Or for every 30 minutes:
-
-`*/30 * * * * /path_to/inetmonit.sh`
-
-**Configure log rotation**  
-Prevent logs from growing indefinitely. Create, for example, `/etc/logrotate.d/inetmonit`:
+* 📊 **Comprehensive Logging**
+  * Detailed timestamp-based logging
+  * Easy-to-analyze log format
+  * Built-in log rotation support
 
 ---
 
-## 🧪 Usage
+## � Quick Start Guide
 
-Run manually to test configuration:
+### Installation
 
+```bash
+# Clone the repository
+git clone https://github.com/proars/inetmonit.git
+
+# Make the script executable
+chmod +x inetmonit.sh
+
+# Move to system directory (optional)
+sudo mv inetmonit.sh /usr/local/bin/
 ```
-sudo /full/path/inetmonit.sh
-```
 
-Then check:
+### Configuration
 
-```
+1. **Customize Settings** (Optional)
+   ```bash
+   # Open the script in your favorite editor
+   nano inetmonit.sh
+   ```
+   
+   Adjust these variables according to your needs:
+   ```bash
+   TARGET="8.8.8.8"     # Target host for ping tests
+   RETRIES=3           # Number of failed attempts before reboot
+   LOGFILE="/var/log/inetmonit.log"  # Log file location
+   ```
+
+2. **Schedule Monitoring**
+   ```bash
+   # Open crontab editor
+   crontab -e
+   ```
+   
+   Add one of these lines:
+   ```bash
+   # Check every 5 minutes
+   */5 * * * * /usr/local/bin/inetmonit.sh
+
+   # OR check every 30 minutes
+   */30 * * * * /usr/local/bin/inetmonit.sh
+   ```
+
+3. **Set Up Log Rotation**
+   Create a new logrotate configuration:
+
+---
+
+## 🧪 Usage Guide
+
+### Manual Testing
+
+```bash
+# Run the script manually
+sudo /usr/local/bin/inetmonit.sh
+
+# Monitor the logs
+tail -f /var/log/inetmonit.log
+
+# Check last 20 log entries
 tail -n 20 /var/log/inetmonit.log
 ```
 
----
+## 💻 System Requirements
 
-## ✅ Requirements
+- **Operating System**: Linux (Compatible with Debian, Ubuntu, Raspberry Pi OS, and most POSIX systems)
+- **Required Tools**:
+  - `ping` utility (pre-installed on most systems)
+  - `cron` service
+  - `logrotate` (recommended for log management)
+- **Permissions**: Root access for system reboot functionality
 
-*   Linux (tested on Debian/Ubuntu, should work on any POSIX system)
-*   `ping` command available
-*   Cron service enabled
-*   (Optional) `logrotate` for managing logs
+## � Contributing
 
----
+We welcome contributions to make InetMonit even better! Here's how you can help:
 
-## 🫂 Contributing
+1. Fork the repository
+2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
 
-Contributions welcome! Feel free to open issues or submit pull requests to improve.
+## � License
 
----
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 📄 License
+## ⭐ Support the Project
 
-This project is available under the [MIT License](LICENSE).
+If you find InetMonit useful, please consider:
+- Giving it a star on GitHub
+- Sharing it with others who might benefit
+- Contributing to its improvement
+
+[![Star History Chart](https://api.star-history.com/svg?repos=proars/inetmonit&type=Date)](https://star-history.com/#proars/inetmonit&Date)
+
+## 📞 Contact & Support
+
+- Create an issue for bug reports or feature requests
+- Star the repository to show your support
+- Fork the project to contribute improvements
