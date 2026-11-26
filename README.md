@@ -1,127 +1,121 @@
-# InetMonit: Automated Internet Connection Monitor for Linux Systems
+# inetmonit
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+A small Bash watchdog that reboots a Linux machine when it loses Internet connectivity.
 
-> A robust, lightweight Linux shell script that automatically monitors Internet connectivity and manages system reboots for unattended servers. Perfect for headless Raspberry Pi, remote servers, and IoT devices.
+Run it from cron on a headless box (Raspberry Pi, mini PC, remote server, homelab VM). Every run pings a few hosts. If none of them answers several runs in a row, the machine reboots. If rebooting doesn't bring the connection back, it stops after a few tries instead of rebooting forever.
 
-## 🌟 Key Features
+## How it works
 
-* 🔍 **Intelligent Network Monitoring**
-  * Real-time ICMP ping checks to verify internet connectivity
-  * Configurable target hosts (default: Google DNS `8.8.8.8`)
-  * Smart failure detection with customizable retry attempts
+1. Each run pings every host in `HOSTS`. If **any** host answers, the box is online and the failure counters reset.
+2. If no host answers, a failure is counted.
+3. After `FAIL_THRESHOLD` failed runs in a row (3 by default), the machine reboots.
+4. After `MAX_REBOOTS` reboots in a row without the connection coming back (3 by default), it stops rebooting and waits quietly. When the connection returns, everything resets.
 
-* 🔄 **Automated Recovery System**
-  * Self-healing through automatic system reboots
-  * Configurable failure thresholds
-  * Zero human intervention required
+Step 4 matters. If your ISP is down for six hours, a naive script reboots the box every few minutes for six hours. inetmonit reboots three times, then waits.
 
-* 📊 **Comprehensive Logging**
-  * Detailed timestamp-based logging
-  * Easy-to-analyze log format
-  * Built-in log rotation support
+The counters live in `/var/lib/inetmonit`, so they survive reboots.
 
----
-
-## � Quick Start Guide
-
-### Installation
+## Install
 
 ```bash
-# Clone the repository
 git clone https://github.com/proars/inetmonit.git
-
-# Make the script executable
-chmod +x inetmonit.sh
-
-# Move to system directory (optional)
-sudo mv inetmonit.sh /usr/local/bin/
+sudo install -m 755 inetmonit/inetmonit.sh /usr/local/bin/inetmonit.sh
 ```
 
-### Configuration
-
-1. **Customize Settings** (Optional)
-   ```bash
-   # Open the script in your favorite editor
-   nano inetmonit.sh
-   ```
-   
-   Adjust these variables according to your needs:
-   ```bash
-   TARGET="8.8.8.8"     # Target host for ping tests
-   RETRIES=3           # Number of failed attempts before reboot
-   LOGFILE="/var/log/inetmonit.log"  # Log file location
-   ```
-
-2. **Schedule Monitoring**
-   ```bash
-   # Open crontab editor
-   crontab -e
-   ```
-   
-   Add one of these lines:
-   ```bash
-   # Check every 5 minutes
-   */5 * * * * /usr/local/bin/inetmonit.sh
-
-   # OR check every 30 minutes
-   */30 * * * * /usr/local/bin/inetmonit.sh
-   ```
-
-3. **Set Up Log Rotation**
-   Create a new logrotate configuration:
-
----
-
-## 🧪 Usage Guide
-
-### Manual Testing
+Add it to **root's** crontab (it needs root to reboot):
 
 ```bash
-# Run the script manually
-sudo /usr/local/bin/inetmonit.sh
-
-# Monitor the logs
-tail -f /var/log/inetmonit.log
-
-# Check last 20 log entries
-tail -n 20 /var/log/inetmonit.log
+sudo crontab -e
 ```
 
-## 💻 System Requirements
+```text
+# check every 5 minutes
+*/5 * * * * /usr/local/bin/inetmonit.sh
+```
 
-- **Operating System**: Linux (Compatible with Debian, Ubuntu, Raspberry Pi OS, and most POSIX systems)
-- **Required Tools**:
-  - `ping` utility (pre-installed on most systems)
-  - `cron` service
-  - `logrotate` (recommended for log management)
-- **Permissions**: Root access for system reboot functionality
+With the defaults, a reboot happens after about 15 minutes without Internet (3 failed checks, 5 minutes apart).
 
-## � Contributing
+## Settings
 
-We welcome contributions to make InetMonit even better! Here's how you can help:
+The defaults work for most setups. To change them, create `/etc/default/inetmonit` and set only what you need:
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+```bash
+# /etc/default/inetmonit
+HOSTS="1.1.1.1 8.8.8.8 192.168.1.1"
+FAIL_THRESHOLD=4
+MAX_REBOOTS=2
+```
 
-## � License
+| Setting | Default | What it does |
+|---|---|---|
+| `HOSTS` | `1.1.1.1 8.8.8.8 9.9.9.9` | Hosts to ping. Online if any one answers |
+| `PING_COUNT` | `2` | Pings sent to each host |
+| `PING_TIMEOUT` | `3` | Seconds to wait for a reply |
+| `FAIL_THRESHOLD` | `3` | Failed runs in a row before a reboot |
+| `MAX_REBOOTS` | `3` | Reboots in a row before giving up. `0` = no limit |
+| `LOG_FILE` | `/var/log/inetmonit.log` | Log file |
+| `STATE_DIR` | `/var/lib/inetmonit` | Where the counters are kept |
+| `LOG_OK` | `0` | `1` also logs every successful check |
+| `DRY_RUN` | `0` | `1` logs the reboot instead of doing it |
+| `REBOOT_CMD` | `/sbin/shutdown -r now` | Command used to reboot |
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Use IP addresses in `HOSTS` rather than hostnames. If DNS is broken, a hostname check fails even when the link is fine.
 
-## ⭐ Support the Project
+Adding your router's IP to `HOSTS` is usually a bad idea: the router answers even when the ISP is down, so the box never reboots. Only add it if a dead local link is the problem you're trying to fix.
 
-If you find InetMonit useful, please consider:
-- Giving it a star on GitHub
-- Sharing it with others who might benefit
-- Contributing to its improvement
+## Test it safely
+
+Dry run with a host that never answers (`192.0.2.1` is a reserved test address):
+
+```bash
+for i in 1 2 3; do
+  sudo HOSTS=192.0.2.1 PING_TIMEOUT=1 DRY_RUN=1 /usr/local/bin/inetmonit.sh
+done
+tail /var/log/inetmonit.log
+```
+
+You should see three `FAIL` lines and one `DRY RUN: would reboot now`. Reset the counters afterwards:
+
+```bash
+sudo rm -f /var/lib/inetmonit/failures /var/lib/inetmonit/reboots /var/lib/inetmonit/gave_up
+```
+
+## Log
+
+Only failures, reboots and recoveries are logged, so the file stays small:
+
+```text
+2026-11-26 03:10:01 FAIL: no reply from 1.1.1.1 8.8.8.8 9.9.9.9 (failure 1/3)
+2026-11-26 03:15:01 FAIL: no reply from 1.1.1.1 8.8.8.8 9.9.9.9 (failure 2/3)
+2026-11-26 03:20:01 FAIL: no reply from 1.1.1.1 8.8.8.8 9.9.9.9 (failure 3/3)
+2026-11-26 03:20:01 REBOOT: rebooting now (reboot 1/3)
+2026-11-26 03:26:01 OK: connection is back (after 1 reboot(s))
+```
+
+If you want a rotation anyway, create `/etc/logrotate.d/inetmonit`:
+
+```text
+/var/log/inetmonit.log {
+    monthly
+    rotate 6
+    compress
+    missingok
+    notifempty
+}
+```
+
+## Requirements
+
+- Linux with Bash, `ping` and cron (Debian, Ubuntu, Raspberry Pi OS, and most others)
+- root, for the reboot
+- `flock` (part of util-linux) is used to stop overlapping runs if it's available
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+## Star history
+
+If inetmonit saved you a trip to a remote box, a star helps other people find it.
 
 [![Star History Chart](https://api.star-history.com/svg?repos=proars/inetmonit&type=Date)](https://star-history.com/#proars/inetmonit&Date)
-
-## 📞 Contact & Support
-
-- Create an issue for bug reports or feature requests
-- Star the repository to show your support
-- Fork the project to contribute improvements
